@@ -1,52 +1,84 @@
-$repo = "https://tu-repo"
-$local = "C:\CyberCache"
+# ===============================
+# Cyber Bootstrap - main.ps1
+# Repo: SamirHexagonal/cyber-config
+# ===============================
 
-New-Item -ItemType Directory -Force -Path $local | Out-Null
+$RepoBase = "https://raw.githubusercontent.com/SamirHexagonal/cyber-config/main"
+$LocalBase = "C:\CyberCache"
 
-# Descargar config
-Invoke-WebRequest "$repo/config.json" -OutFile "$local\config.json"
-$config = Get-Content "$local\config.json" | ConvertFrom-Json
+# Logs
+New-Item -ItemType Directory -Force -Path $LocalBase | Out-Null
+Start-Transcript -Path "$LocalBase\install.log" -Append
 
-# Descargar instaladores
-$paths = @(
-    "install/launchers",
-    "install/games",
-    "install/others",
-    "install/stream"
-)
+Write-Output "== Cyber bootstrap iniciado =="
 
-foreach ($path in $paths) {
-    $full = "$repo/$path"
-    $dest = "$local\$path"
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+# Descargar config.json
+$configPath = "$LocalBase\config.json"
+Invoke-WebRequest "$RepoBase/config.json" -OutFile $configPath -UseBasicParsing
+$config = Get-Content $configPath | ConvertFrom-Json
+
+# Función helper para descargar scripts
+function Get-Script {
+    param ($RelativePath)
+
+    $localPath = "$LocalBase\$RelativePath"
+    $localDir = Split-Path $localPath
+
+    New-Item -ItemType Directory -Force -Path $localDir | Out-Null
+    Invoke-WebRequest "$RepoBase/$RelativePath" -OutFile $localPath -UseBasicParsing
+    return $localPath
 }
 
-# Ejecutar launchers
-foreach ($l in $config.launchers.PSObject.Properties) {
-    if ($l.Value) {
-        & "$local\install\launchers\$($l.Name).ps1"
+# ===============================
+# Launchers
+# ===============================
+foreach ($launcher in $config.launchers.PSObject.Properties) {
+    if ($launcher.Value) {
+        $script = Get-Script "install/launchers/$($launcher.Name).ps1"
+        Write-Output "Instalando launcher: $($launcher.Name)"
+        & $script
     }
 }
 
-# Ejecutar juegos
-foreach ($g in $config.games.steam) {
-    & "$local\install\games\steam\$g.ps1"
+# ===============================
+# Juegos Steam
+# ===============================
+foreach ($game in $config.games.steam) {
+    $script = Get-Script "install/games/steam/$game.ps1"
+    Write-Output "Instalando juego Steam: $game"
+    & $script
 }
 
-foreach ($g in $config.games.epic) {
-    & "$local\install\games\epic\$g.ps1"
+# ===============================
+# Juegos Epic
+# ===============================
+foreach ($game in $config.games.epic) {
+    $script = Get-Script "install/games/epic/$game.ps1"
+    Write-Output "Instalando juego Epic: $game"
+    & $script
 }
 
-# Stream
-foreach ($s in $config.stream.PSObject.Properties) {
-    if ($s.Value) {
-        & "$local\install\stream\$($s.Name).ps1"
+# ===============================
+# Stream tools
+# ===============================
+foreach ($tool in $config.stream.PSObject.Properties) {
+    if ($tool.Value) {
+        $script = Get-Script "install/stream/$($tool.Name).ps1"
+        Write-Output "Instalando stream tool: $($tool.Name)"
+        & $script
     }
 }
 
+# ===============================
 # Others
-foreach ($o in $config.others.PSObject.Properties) {
-    if ($o.Value) {
-        & "$local\install\others\$($o.Name).ps1"
+# ===============================
+foreach ($tool in $config.others.PSObject.Properties) {
+    if ($tool.Value) {
+        $script = Get-Script "install/others/$($tool.Name).ps1"
+        Write-Output "Instalando otro software: $($tool.Name)"
+        & $script
     }
 }
+
+Write-Output "== Cyber bootstrap finalizado =="
+Stop-Transcript
