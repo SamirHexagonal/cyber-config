@@ -1,10 +1,9 @@
 # ===============================
 # Cyber Bootstrap - main.ps1
-# Repo: SamirHexagonal/cyber-config
 # ===============================
 
-$RepoBase = "https://raw.githubusercontent.com/SamirHexagonal/cyber-config/main"
 $LocalBase = "C:\CyberCache"
+$RepoPath = "$LocalBase\cyber-config"
 
 # Logs
 New-Item -ItemType Directory -Force -Path $LocalBase | Out-Null
@@ -12,73 +11,84 @@ Start-Transcript -Path "$LocalBase\install.log" -Append
 
 Write-Output "== Cyber bootstrap iniciado =="
 
-# Descargar config.json
-$configPath = "$LocalBase\config.json"
-Invoke-WebRequest "$RepoBase/config.json" -OutFile $configPath -UseBasicParsing
+# ===============================
+# 1️⃣ Instalar Git si no existe
+# ===============================
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Output "Git no encontrado, instalando..."
+    $gitScript = "$LocalBase\install\tools\git.ps1"
+    if (-not (Test-Path $gitScript)) {
+        New-Item -ItemType Directory -Force -Path "$LocalBase\install\tools" | Out-Null
+        Invoke-WebRequest "https://raw.githubusercontent.com/SamirHexagonal/cyber-config/main/install/tools/git.ps1" -OutFile $gitScript
+    }
+    & $gitScript
+} else {
+    Write-Output "Git ya instalado"
+}
+
+# ===============================
+# 2️⃣ Clonar o actualizar repo
+# ===============================
+if (-not (Test-Path $RepoPath)) {
+    Write-Output "Clonando repo..."
+    git clone https://github.com/SamirHexagonal/cyber-config.git $RepoPath
+} else {
+    Write-Output "Repo ya clonado, actualizando..."
+    cd $RepoPath
+    git pull
+}
+
+# ===============================
+# 3️⃣ Instalar Tailscale si no existe
+# ===============================
+if (-not (Get-Command tailscale -ErrorAction SilentlyContinue)) {
+    Write-Output "Tailscale no encontrado, instalando..."
+    $tailscaleScript = "$RepoPath/install/tools/tailscale.ps1"
+    & $tailscaleScript
+} else {
+    Write-Output "Tailscale ya instalado"
+}
+
+# ===============================
+# 4️⃣ Ejecutar el resto del bootstrap
+# ===============================
+$configPath = "$RepoPath/config.json"
 $config = Get-Content $configPath | ConvertFrom-Json
 
-# Función helper para descargar scripts
-function Get-Script {
-    param ($RelativePath)
-
-    $localPath = "$LocalBase\$RelativePath"
-    $localDir = Split-Path $localPath
-
-    New-Item -ItemType Directory -Force -Path $localDir | Out-Null
-    Invoke-WebRequest "$RepoBase/$RelativePath" -OutFile $localPath -UseBasicParsing
-    return $localPath
+function Run-Scripts($category, $folder) {
+    foreach ($item in $category.PSObject.Properties) {
+        if ($item.Value) {
+            $scriptPath = "$RepoPath/install/$folder/$($item.Name).ps1"
+            if (Test-Path $scriptPath) {
+                Write-Output "Instalando $folder: $($item.Name)"
+                & $scriptPath
+            } else {
+                Write-Output "No se encontró script: $scriptPath"
+            }
+        }
+    }
 }
 
-# ===============================
 # Launchers
-# ===============================
-foreach ($launcher in $config.launchers.PSObject.Properties) {
-    if ($launcher.Value) {
-        $script = Get-Script "install/launchers/$($launcher.Name).ps1"
-        Write-Output "Instalando launcher: $($launcher.Name)"
-        & $script
-    }
-}
+Run-Scripts $config.launchers "launchers"
 
-# ===============================
 # Juegos Steam
-# ===============================
 foreach ($game in $config.games.steam) {
-    $script = Get-Script "install/games/steam/$game.ps1"
-    Write-Output "Instalando juego Steam: $game"
-    & $script
+    $scriptPath = "$RepoPath/install/games/steam/$game.ps1"
+    if (Test-Path $scriptPath) { & $scriptPath }
 }
 
-# ===============================
 # Juegos Epic
-# ===============================
 foreach ($game in $config.games.epic) {
-    $script = Get-Script "install/games/epic/$game.ps1"
-    Write-Output "Instalando juego Epic: $game"
-    & $script
+    $scriptPath = "$RepoPath/install/games/epic/$game.ps1"
+    if (Test-Path $scriptPath) { & $scriptPath }
 }
 
-# ===============================
-# Stream tools
-# ===============================
-foreach ($tool in $config.stream.PSObject.Properties) {
-    if ($tool.Value) {
-        $script = Get-Script "install/stream/$($tool.Name).ps1"
-        Write-Output "Instalando stream tool: $($tool.Name)"
-        & $script
-    }
-}
+# Stream
+Run-Scripts $config.stream "stream"
 
-# ===============================
 # Others
-# ===============================
-foreach ($tool in $config.others.PSObject.Properties) {
-    if ($tool.Value) {
-        $script = Get-Script "install/others/$($tool.Name).ps1"
-        Write-Output "Instalando otro software: $($tool.Name)"
-        & $script
-    }
-}
+Run-Scripts $config.others "others"
 
 Write-Output "== Cyber bootstrap finalizado =="
 Stop-Transcript
