@@ -1,0 +1,21 @@
+{
+  "launchers": {
+    "steam": true,
+    "epic": false,
+    "battlenet": false
+  },
+  "games": {
+    "steam": ["cs2"],
+    "epic": [],
+    "battlenet": []
+  },
+  "stream": {
+    "obs": true,
+    "streamdeck": true,
+    "elgatoFacecam": true,
+    "elgatoWavelink": true
+  },
+  "others": {
+    "discord": true
+  }
+}
